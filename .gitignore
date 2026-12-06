@@ -1,7 +1,4 @@
-_site/
-.jekyll-cache/
-.jekyll-metadata
-.sass-cache/
-vendor/
-.bundle/
-Gemfile.lock
+node_modules/
+dist/
+.astro/
+.DS_Store

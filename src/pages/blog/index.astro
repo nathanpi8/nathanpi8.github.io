@@ -1,0 +1,58 @@
+---
+import Base from "../../layouts/Base.astro";
+import { KINDS, KIND_PLURALS } from "../../site.config";
+import { getPosts, postHref } from "../../lib/posts";
+const posts = await getPosts();
+const counts = posts.reduce<Record<string, number>>((a, p) => ((a[p.data.kind] = (a[p.data.kind] ?? 0) + 1), a), {});
+const kinds = (Object.keys(KINDS) as (keyof typeof KINDS)[]).filter((k) => counts[k]);
+const monthYear = (d: Date) => d.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+---
+<Base title="Blog" description="Essays, research notes and shorter thoughts.">
+  <div class="container">
+    <header class="page-head">
+      <h1>Blog</h1>
+      <p class="lede">Essays, research notes and shorter thoughts, newest first.</p>
+    </header>
+
+    {kinds.length > 1 && (
+      <div class="filters" role="group" aria-label="Filter posts">
+        <button type="button" data-kind="" aria-pressed="true">All</button>
+        {kinds.map((k) => (
+          <button type="button" data-kind={k} aria-pressed="false">{KIND_PLURALS[k]}</button>
+        ))}
+      </div>
+    )}
+
+    <ol class="catalogue">
+      {posts.map((p) => (
+        <li data-kind={p.data.kind}>
+          <a href={postHref(p)}>
+            <time datetime={p.data.date.toISOString()}>{monthYear(p.data.date)}</time>
+            <span class="body">
+              <span class="title">{p.data.title}{p.data.link && <span class="ext"> ↗</span>}</span>
+              {p.data.description && <span class="desc">{p.data.description}</span>}
+              <span class="kind">{p.data.draft ? "Draft" : KINDS[p.data.kind]}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+    {posts.length === 0 && <p class="muted">Nothing here yet.</p>}
+  </div>
+</Base>
+
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>(".filters button");
+  function apply(kind: string) {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.kind ?? "") === kind)));
+    document.querySelectorAll<HTMLElement>(".catalogue li").forEach((li) => {
+      li.hidden = !!kind && li.dataset.kind !== kind;
+    });
+    const url = new URL(location.href);
+    if (kind) url.searchParams.set("kind", kind);
+    else url.searchParams.delete("kind");
+    history.replaceState(null, "", url);
+  }
+  buttons.forEach((b) => b.addEventListener("click", () => apply(b.dataset.kind ?? "")));
+  apply(new URLSearchParams(location.search).get("kind") ?? "");
+</script>

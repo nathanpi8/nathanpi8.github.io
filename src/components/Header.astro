@@ -1,0 +1,36 @@
+---
+import { SITE } from "../site.config";
+const path = Astro.url.pathname;
+const nav = [
+  { href: "/", label: "About", active: path === "/" },
+  { href: "/blog/", label: "Blog", active: path.startsWith("/blog") || path.startsWith("/posts") },
+  { href: "/contact/", label: "Contact", active: path.startsWith("/contact") },
+];
+---
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="brand" href="/">{SITE.title}</a>
+    <nav class="site-nav" aria-label="Main">
+      {nav.map((n) => (
+        <a href={n.href} aria-current={n.active ? "page" : undefined}>{n.label}</a>
+      ))}
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<script>
+  document.querySelector(".theme-toggle")?.addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark =
+      root.dataset.theme === "dark" ||
+      (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch {}
+  });
+</script>
