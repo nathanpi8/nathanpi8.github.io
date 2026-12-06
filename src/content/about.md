@@ -1,8 +1,8 @@
 Hey! I'm Nathan.
 
-my goal is to understand how machines come to *understand* the world.   
+My goal is to understand how machines come to *understand* the world.   
 
-Why? Because, in order to improve and keep AI safe, I think:
+Why? Because, in order to improve and keep AI safe, I think that:
 1) They need to be grounded in real world systems.
 2) They must be *efficient* learners.
 3) We need to know whats happening within them.
