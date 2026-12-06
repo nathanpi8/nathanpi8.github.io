@@ -1,0 +1,151 @@
+---
+// A {p,q} tiling of the hyperbolic plane in the Poincaré disk, drawn live in WebGL.
+// Inspired by M.C. Escher's Circle Limit series; generated from the geometry, not copied.
+interface Props { p?: number; q?: number }
+const { p = 6, q = 4 } = Astro.props;
+---
+<canvas class="disk-canvas" data-p={p} data-q={q} aria-label={`A {${p},${q}} tiling of the hyperbolic plane`} role="img"></canvas>
+
+<script>
+  const FRAG = `
+  precision highp float;
+  uniform vec2 uRes;
+  uniform float uTime;
+  uniform vec2 uMouse;
+  uniform vec3 uInk, uPaper, uLine;
+  uniform float uP, uQ;
+  const float PI = 3.14159265;
+
+  vec2 cmul(vec2 a, vec2 b) { return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+  vec2 cdiv(vec2 a, vec2 b) { return vec2(a.x*b.x + a.y*b.y, a.y*b.x - a.x*b.y) / dot(b, b); }
+
+  void main() {
+    float m = min(uRes.x, uRes.y);
+    vec2 z = (gl_FragCoord.xy * 2.0 - uRes) / m;
+    float px = 2.0 / m;
+    z /= 0.985; px /= 0.985;
+    float r0 = length(z);
+    if (r0 > 1.0 + 2.0 * px) { gl_FragColor = vec4(0.0); return; }
+
+    // Möbius drift: an isometry of the disk, so the tiling glides without distortion.
+    vec2 w = 0.34 * vec2(cos(uTime * 0.061), sin(uTime * 0.047)) + uMouse;
+    float wl = length(w); if (wl > 0.8) w *= 0.8 / wl;
+    vec2 den = vec2(1.0, 0.0) - cmul(vec2(w.x, -w.y), z);
+    float scale = (1.0 - dot(w, w)) / dot(den, den);
+    z = cdiv(z - w, den);
+    float ang = uTime * 0.025;
+    z = cmul(z, vec2(cos(ang), sin(ang)));
+
+    // Fundamental triangle (pi/p, pi/q, pi/2).
+    float a = PI / uP, b = PI / uQ;
+    float sa = sin(a), cb = cos(b);
+    float d = 1.0 / sqrt(1.0 - sa*sa / (cb*cb));
+    float r = d * sa / cb;
+    vec2 C = vec2(d, 0.0);
+    vec2 n = vec2(-sin(a), cos(a));
+
+    float tri = 0.0, poly = 0.0;
+    for (int i = 0; i < 80; i++) {
+      bool moved = false;
+      if (z.y < 0.0) { z.y = -z.y; tri += 1.0; moved = true; }
+      float k = dot(z, n);
+      if (k > 0.0) { z -= 2.0 * k * n; tri += 1.0; moved = true; }
+      vec2 v = z - C; float l2 = dot(v, v);
+      if (l2 < r * r) { float f = r * r / l2; z = C + v * f; scale *= f; tri += 1.0; poly += 1.0; moved = true; }
+      if (!moved) break;
+    }
+
+    float pp = mod(poly, 2.0);
+    float tp = mod(tri, 2.0);
+    vec3 col = mix(uPaper, uInk, pp);
+    // Woodcut shading: half of each tile a shade lighter.
+    col = mix(col, mix(uInk, uPaper, 0.5), tp * 0.07);
+
+    float pxf = px * scale;                       // one screen pixel, measured in folded space
+    float edge = abs(length(z - C) - r) / pxf;    // distance to the tile edge, in pixels
+    float spoke = abs(dot(z, n)) / pxf;           // faint radial guide lines
+    col = mix(col, uLine, (1.0 - smoothstep(0.35, 1.25, edge)) * 0.85);
+    col = mix(col, uLine, (1.0 - smoothstep(0.2, 0.9, spoke)) * 0.18);
+
+    // Tiles smaller than a pixel melt into their average tone, as in a print.
+    col = mix(col, mix(uInk, uPaper, 0.5), smoothstep(0.04, 0.25, pxf));
+
+    float alpha = 1.0 - smoothstep(1.0 - px, 1.0 + px, r0);
+    float ring = 1.0 - smoothstep(0.0, 1.2, abs(r0 - 1.0) / px);
+    col = mix(col, uInk, ring);
+    gl_FragColor = vec4(col * alpha, alpha);
+  }`;
+
+  const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+
+  function hex(v: string) {
+    const h = v.trim().replace("#", "");
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  }
+
+  document.querySelectorAll<HTMLCanvasElement>(".disk-canvas").forEach((canvas) => {
+    const gl = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: false });
+    if (!gl) { canvas.style.display = "none"; return; }
+    const sh = (type: number, src: string) => {
+      const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const prog = gl.createProgram()!;
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = (n: string) => gl.getUniformLocation(prog, n);
+    const uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse");
+    gl.uniform1f(U("uP"), Number(canvas.dataset.p));
+    gl.uniform1f(U("uQ"), Number(canvas.dataset.q));
+
+    const setColors = () => {
+      const cs = getComputedStyle(document.documentElement);
+      gl.uniform3fv(U("uInk"), hex(cs.getPropertyValue("--disk-ink")));
+      gl.uniform3fv(U("uPaper"), hex(cs.getPropertyValue("--disk-paper")));
+      gl.uniform3fv(U("uLine"), hex(cs.getPropertyValue("--disk-line")));
+    };
+    setColors();
+    new MutationObserver(() => { setColors(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { setColors(); draw(); });
+
+    const resize = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+    };
+
+    const target = { x: 0, y: 0 }, mouse = { x: 0, y: 0 };
+    addEventListener("pointermove", (e) => {
+      const r = canvas.getBoundingClientRect();
+      target.x = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / innerWidth)) * 0.45;
+      target.y = -Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / innerHeight)) * 0.45;
+    });
+
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now() - 40000;
+    let visible = true, raf = 0;
+    function draw() {
+      mouse.x += (target.x - mouse.x) * 0.04;
+      mouse.y += (target.y - mouse.y) * 0.04;
+      gl!.uniform1f(uTime, still ? 40 : (performance.now() - t0) / 1000);
+      gl!.uniform2f(uMouse, mouse.x, mouse.y);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+    }
+    function loop() { draw(); if (visible && !still) raf = requestAnimationFrame(loop); }
+    new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      cancelAnimationFrame(raf);
+      if (visible) loop();
+    }).observe(canvas);
+    new ResizeObserver(() => { resize(); draw(); }).observe(canvas);
+    resize(); loop();
+  });
+</script>

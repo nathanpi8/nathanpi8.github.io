@@ -1,0 +1,31 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE } from "../site.config";
+const rows = [
+  SITE.email
+    ? { label: "Email", href: `mailto:${SITE.email}`, text: SITE.email }
+    : import.meta.env.DEV && { label: "Email", href: "", text: "Not set yet. Add it in src/site.config.ts" },
+  SITE.x && { label: "X", href: SITE.x, text: "@" + SITE.x.split("/").pop() },
+  SITE.github && { label: "GitHub", href: SITE.github, text: "@" + SITE.github.split("/").pop() },
+  SITE.linkedin && { label: "LinkedIn", href: SITE.linkedin, text: "LinkedIn" },
+].filter(Boolean) as { label: string; href: string; text: string }[];
+---
+<Base title="Contact" description="How to reach me.">
+  <div class="container">
+    <header class="page-head">
+      <h1>Let’s talk</h1>
+      <p class="lede">
+        I like hearing from people: a disagreement with something I wrote, a paper I should
+        read, or an idea you want to think through together.
+      </p>
+    </header>
+    <dl class="contact">
+      {rows.map((r) => (
+        <div>
+          <dt>{r.label}</dt>
+          <dd>{r.href ? <a href={r.href}>{r.text}</a> : <span class="muted">{r.text}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</Base>

@@ -1,0 +1,34 @@
+---
+import Base from "../layouts/Base.astro";
+import HyperbolicDisk from "../components/HyperbolicDisk.astro";
+import { Content as About } from "../content/about.md";
+import { getPosts, postHref, formatDate } from "../lib/posts";
+const recent = (await getPosts()).slice(0, 3);
+---
+<Base page="home">
+  <div class="home-grid">
+    <section class="about">
+      <div class="about-text"><About /></div>
+      {recent.length > 0 && (
+        <div class="latest">
+          <p class="eyebrow">Recent writing</p>
+          <ul>
+            {recent.map((p) => (
+              <li>
+                <a href={postHref(p)}>{p.data.title}</a>
+                <time datetime={p.data.date.toISOString()}>{formatDate(p.data.date, "short")}</time>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+    <figure class="disk">
+      <HyperbolicDisk p={6} q={4} />
+      <figcaption>
+        A tiling of the hyperbolic plane, inspired after Escher’s <em>Circle Limit</em>.
+        Every tile is the same size; the edge is infinitely far away.
+      </figcaption>
+    </figure>
+  </div>
+</Base>

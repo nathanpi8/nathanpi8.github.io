@@ -1,0 +1,140 @@
+---
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import { getPosts, readingTime, postHref, type Post } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const posts = (await getPosts()).filter((p) => !p.data.link);
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
+}
+
+interface Props {
+  post: Post;
+  newer?: Post;
+  older?: Post;
+}
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+const d = post.data;
+const sections = headings.filter((h) => h.depth === 2 && h.slug !== "footnote-label");
+const showToc = d.toc && sections.length >= 2;
+const month = d.date.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+---
+<Base title={d.title} description={d.description} page="page-essay">
+  <div slot="before" class="progress" aria-hidden="true"><span></span></div>
+
+  {showToc && (
+    <Fragment slot="before">
+      <nav id="contents" class="contents" aria-labelledby="contents-heading">
+        <div class="contents-inner">
+          <p id="contents-heading" class="eyebrow">Contents</p>
+          <ol>
+            {sections.map((h, i) => (
+              <li>
+                <a href={`#${h.slug}`}>
+                  <span class="n">{i + 1}.</span>
+                  <span class="t">{h.text}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </nav>
+      <button class="contents-button" type="button" aria-controls="contents" aria-expanded="false" aria-label="Contents">
+        <span class="open"><Icon name="list" size={20} /></span>
+        <span class="close"><Icon name="close" size={20} /></span>
+      </button>
+    </Fragment>
+  )}
+
+  <article class:list={["essay", { "has-toc": showToc }]}>
+    <header class="essay-head">
+      <h1>{d.title}</h1>
+      {d.description && <p class="subtitle">{d.description}</p>}
+      <p class="date">
+        <time datetime={d.date.toISOString()}>{month}</time>
+        <span aria-hidden="true">·</span>
+        <span>{readingTime(post.body)} min read</span>
+        {d.pdf && (<><span aria-hidden="true">·</span><a href={d.pdf}>PDF</a></>)}
+      </p>
+      {d.epistemic && <p class="epistemic"><em>Epistemic status:</em> {d.epistemic}</p>}
+    </header>
+
+    <div class="rich">
+      <Content />
+    </div>
+
+    <nav class="essay-nav" aria-label="More posts">
+      {older ? <a href={postHref(older)}><small>Previous</small>{older.data.title}</a> : <span />}
+      {newer ? <a class="right" href={postHref(newer)}><small>Next</small>{newer.data.title}</a> : <span />}
+    </nav>
+    <p class="back"><a href="/blog/">Back to the blog</a></p>
+  </article>
+
+  <div slot="before" class="fn-tip" role="tooltip" hidden></div>
+</Base>
+
+<script>
+  // Reading progress
+  const bar = document.querySelector<HTMLElement>(".progress span");
+  const onScroll = () => {
+    const h = document.documentElement;
+    const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
+    if (bar) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, p))})`;
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  // Contents: highlight the section being read
+  const links = new Map<string, HTMLAnchorElement>();
+  document.querySelectorAll<HTMLAnchorElement>(".contents a").forEach((a) => links.set(a.hash.slice(1), a));
+  const heads = [...document.querySelectorAll<HTMLElement>(".rich h2[id]")].filter((h) => links.has(h.id));
+  const setActive = () => {
+    let current = heads[0]?.id;
+    for (const h of heads) if (h.getBoundingClientRect().top < innerHeight * 0.3) current = h.id;
+    links.forEach((a, id) => (id === current ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+  };
+  addEventListener("scroll", setActive, { passive: true });
+  setActive();
+
+  // Contents: mobile toggle
+  const btn = document.querySelector<HTMLButtonElement>(".contents-button");
+  const panel = document.getElementById("contents");
+  const setOpen = (open: boolean) => {
+    btn?.setAttribute("aria-expanded", String(open));
+    panel?.toggleAttribute("data-open", open);
+  };
+  btn?.addEventListener("click", () => setOpen(btn.getAttribute("aria-expanded") !== "true"));
+  panel?.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); });
+
+  // Footnote previews
+  const tip = document.querySelector<HTMLElement>(".fn-tip")!;
+  let hideTimer = 0;
+  const show = (ref: HTMLAnchorElement) => {
+    const li = document.getElementById(decodeURIComponent(ref.hash.slice(1)));
+    if (!li) return;
+    const clone = li.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll("[data-footnote-backref]").forEach((n) => n.remove());
+    tip.innerHTML = clone.innerHTML;
+    tip.hidden = false;
+    const r = ref.getBoundingClientRect();
+    const width = Math.min(350, innerWidth - 32);
+    tip.style.width = `${width}px`;
+    const left = Math.min(Math.max(16, r.left + r.width / 2 - width / 2), innerWidth - width - 16);
+    tip.style.left = `${left + scrollX}px`;
+    tip.style.top = `${r.bottom + scrollY + 8}px`;
+  };
+  const hide = () => { hideTimer = window.setTimeout(() => (tip.hidden = true), 120); };
+  document.querySelectorAll<HTMLAnchorElement>("a[data-footnote-ref]").forEach((a) => {
+    a.addEventListener("mouseenter", () => { clearTimeout(hideTimer); show(a); });
+    a.addEventListener("focus", () => show(a));
+    a.addEventListener("mouseleave", hide);
+    a.addEventListener("blur", hide);
+  });
+  tip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+  tip.addEventListener("mouseleave", hide);
+</script>
