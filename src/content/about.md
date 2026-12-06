@@ -9,7 +9,7 @@ Why? Because, in order to improve and keep AI safe, I think that:
 
 and the first two points can be further studied and solved by focusing on the third one first.
 
-Right now that means LLMs, energy-based models, mechanistic interprebility, computer vision, world models and jepa-style self-supervised learning. 
+Right now that means LLMs, energy-based models, mechanistic interpretability, computer vision, world models and jepa-style self-supervised learning. 
 I run small experiments on these topics, and I write up what I learn. Besides these I am particularly interested in systems programming, hardware manufacturing, algorithms and kernels for running systems at scale.
 
 some things I support:
