@@ -5,7 +5,7 @@ My goal is to understand how machines come to *understand* the world.
 Why? Because, in order to improve and keep AI safe, I think that:
 1) They need to be grounded in real world systems.
 2) They must be *efficient* learners.
-3) We need to know whats happening within them.
+3) We need to know what's happening within them.
 
 and the first two points can be further studied and solved by focusing on the third one first.
 
