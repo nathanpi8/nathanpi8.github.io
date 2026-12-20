@@ -76,6 +76,12 @@ const month = d.date.toLocaleDateString("en-GB", { month: "long", year: "numeric
   </article>
 
   <div slot="before" class="fn-tip" role="tooltip" hidden></div>
+
+  <dialog class="lightbox" aria-label="Enlarged image">
+    <button class="lightbox-close" type="button" aria-label="Close"><Icon name="close" size={22} /></button>
+    <div class="lightbox-stage"><img alt="" /></div>
+    <p class="lightbox-caption"></p>
+  </dialog>
 </Base>
 
 <script>
@@ -137,4 +143,25 @@ const month = d.date.toLocaleDateString("en-GB", { month: "long", year: "numeric
   });
   tip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
   tip.addEventListener("mouseleave", hide);
+
+  // Images: click to open full screen; click the open image to zoom to full size
+  const box = document.querySelector<HTMLDialogElement>(".lightbox")!;
+  const big = box.querySelector<HTMLImageElement>("img")!;
+  const cap = box.querySelector<HTMLElement>(".lightbox-caption")!;
+  document.querySelectorAll<HTMLImageElement>(".rich img").forEach((img) => {
+    img.classList.add("zoomable");
+    img.tabIndex = 0;
+    const open = () => {
+      big.src = img.currentSrc || img.src;
+      big.alt = img.alt;
+      cap.textContent = img.alt;
+      box.classList.remove("zoomed");
+      box.showModal();
+    };
+    img.addEventListener("click", open);
+    img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
+  big.addEventListener("click", (e) => { e.stopPropagation(); box.classList.toggle("zoomed"); });
+  box.querySelector(".lightbox-close")!.addEventListener("click", () => box.close());
+  box.addEventListener("click", (e) => { if (e.target === box || (e.target as HTMLElement).classList.contains("lightbox-stage")) box.close(); });
 </script>
